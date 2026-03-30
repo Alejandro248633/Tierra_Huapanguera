@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Evaluación de Parejas</title>
+  <style>
+    :root{
+      --card-bg: rgba(255,255,255,0.92);
+      --accent: #e4007f;
+      --primary: #004d00;
+      --muted: #555;
+      --radius: 10px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,Arial,sans-serif}
+    body{
+      min-height:100vh;
+      background:url('../Imagenes/concurso9.jpg') no-repeat center center fixed;
+      background-size:cover;
+      padding:24px;
+      display:flex;
+      gap:24px;
+      align-items:flex-start;
+      justify-content:center;
+      color:#111;
+    }
+    .container{
+      width:100%;
+      max-width:1100px;
+      display:grid;
+      grid-template-columns:1fr 380px;
+      gap:20px;
+    }
+    header{
+      grid-column:1/-1;
+      background:var(--card-bg);
+      padding:14px 18px;
+      border-radius:var(--radius);
+      box-shadow:0 6px 20px rgba(0,0,0,0.15);
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+    header img{width:56px;height:56px;border-radius:50%;object-fit:cover}
+    header h1{font-size:1.2rem;color:var(--primary);letter-spacing:0.4px}
+    .card{
+      background:var(--card-bg);
+      padding:18px;
+      border-radius:var(--radius);
+      box-shadow:0 6px 20px rgba(0,0,0,0.12);
+    }
+    form .row{margin-bottom:12px}
+    label{display:block;font-weight:700;margin-bottom:6px;color:var(--muted)}
+    select,input[type="number"],input[type="text"],textarea{
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(0,0,0,0.08);
+      background:transparent;
+      font-size:0.95rem;
+    }
+    .criteria{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+      margin-bottom:12px;
+    }
+    .crit{display:flex;flex-direction:column;}
+    .pair-section{
+      border:1px solid rgba(0,0,0,0.08);
+      border-radius:8px;
+      padding:12px;
+      margin-bottom:16px;
+      background:rgba(255,255,255,0.8);
+    }
+    .pair-section h3{
+      color:var(--accent);
+      margin-bottom:10px;
+      font-size:1rem;
+    }
+    input[type="number"]{appearance:textfield}
+    .small{font-size:0.9rem;color:#444;margin-top:6px}
+    .actions{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+    button{
+      padding:10px 14px;
+      border-radius:8px;
+      border:none;
+      cursor:pointer;
+      font-weight:700;
+    }
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-ghost{background:transparent;border:1px solid rgba(0,0,0,0.08)}
+    .summary{font-size:0.95rem;margin-top:8px;color:#222}
+    .sidebar .list{max-height:520px;overflow:auto;margin-top:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid rgba(0,0,0,0.06);text-align:left;font-size:0.95rem}
+    th{background:transparent;color:var(--muted);font-weight:700}
+    .avg{font-weight:800;color:var(--primary)}
+    footer{grid-column:1/-1;text-align:center;color:#222;margin-top:8px;font-size:0.85rem}
+    @media(max-width:940px){
+      .container{grid-template-columns:1fr}
+      .sidebar{order:2}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="../Imagenes/tierra2.png" alt="logo"/>
+      <div>
+        <h1>Evaluación de Parejas</h1>
+        <div style="font-size:0.9rem;color:#444">Criterios: Vestuario, Ritmo, Precisión, Categoría, Proyección Escénica</div>
+      </div>
+    </header>
+
+    <section class="card form-card">
+      <h2 style="margin-bottom:12px;color:var(--accent)">Registrar Evaluaciones</h2>
+
+      <form id="multiEvalForm" autocomplete="off">
+        <div class="row">
+          <label for="judgeName">Nombre del jurado</label>
+          <input id="judgeName" type="text" placeholder="Nombre completo" required />
+        </div>
+
+        <div class="row">
+          <label for="numParejas">Calificar a:</label>
+          <select id="numParejas" required>
+            <option value="" disabled selected>Selecciona número de parejas</option>
+            <option value="2">2 parejas</option>
+            <option value="3">3 parejas</option>
+            <option value="4">4 parejas</option>
+            <option value="5">5 parejas</option>
+          </select>
+        </div>
+
+        <div id="parejasContainer"></div>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary">Guardar Evaluaciones</button>
+          <button type="button" id="clearBtn" class="btn-ghost">Limpiar</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="card sidebar">
+      <h3 style="color:var(--accent)">Evaluaciones registradas</h3>
+      <div class="list">
+        <table id="evalTable">
+          <thead>
+            <tr><th>Pareja</th><th>Categoría</th><th>Jurado</th><th>Total</th><th>Prom</th></tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="5" style="color:#666">Aún no hay evaluaciones</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "evaluaciones_multi";
+    const numParejasSelect = document.getElementById("numParejas");
+    const container = document.getElementById("parejasContainer");
+    const form = document.getElementById("multiEvalForm");
+    const tableBody = document.querySelector("#evalTable tbody");
+
+    function crearBloques(n){
+      container.innerHTML = "";
+      for(let i=1;i<=n;i++){
+        const div = document.createElement("div");
+        div.className = "pair-section";
+        div.innerHTML = `
+          <h3>Pareja ${i}</h3>
+          <div class="row">
+            <label>Número de pareja</label>
+            <input type="text" id="numPareja${i}" placeholder="Ej: 1, 2, 3..." required/>
+          </div>
+          <div class="row">
+            <label>Categoría</label>
+            <select id="categoria${i}" required>
+              <option value="" disabled selected>Selecciona categoría</option>
+              <option value="Pequeños Huapangueritos">Pequeños Huapangueritos</option>
+              <option value="Infantil">Infantil</option>
+              <option value="Juvenil">Juvenil</option>
+              <option value="Adulto">Adulto</option>
+            </select>
+          </div>
+          <div class="criteria">
+            <div class="crit"><label>Vestuario</label><input type="number" min="0" max="10" step="0.1" id="vestuario${i}" required/></div>
+            <div class="crit"><label>Ritmo</label><input type="number" min="0" max="10" step="0.1" id="ritmo${i}" required/></div>
+            <div class="crit"><label>Precisión</label><input type="number" min="0" max="10" step="0.1" id="precision${i}" required/></div>
+            <div class="crit"><label>Categoría (adecuación)</label><input type="number" min="0" max="10" step="0.1" id="catAde${i}" required/></div>
+            <div class="crit" style="grid-column:1/-1"><label>Proyección Escénica</label><input type="number" min="0" max="10" step="0.1" id="proyeccion${i}" required/></div>
+          </div>
+          <div class="summary">
+            Total: <strong id="total${i}">0.0</strong> • Promedio: <strong id="prom${i}">0.0</strong>
+          </div>
+        `;
+        container.appendChild(div);
+
+        
+        div.querySelectorAll('input[type="number"]').forEach(inp=>{
+          inp.addEventListener("input",()=>calcPuntaje(i));
+        });
+      }
+    }
+
+    function calcPuntaje(i){
+      const getVal=id=>parseFloat(document.getElementById(id+i)?.value)||0;
+      const vals=[getVal("vestuario"),getVal("ritmo"),getVal("precision"),getVal("catAde"),getVal("proyeccion")];
+      const total=vals.reduce((a,b)=>a+b,0);
+      const prom=total/vals.length;
+      document.getElementById("total"+i).textContent=total.toFixed(1);
+      document.getElementById("prom"+i).textContent=prom.toFixed(1);
+      return {total,prom,vals};
+    }
+
+    numParejasSelect.addEventListener("change", e=>{
+      crearBloques(parseInt(e.target.value));
+    });
+
+    function loadEvaluations(){
+      try{
+        return JSON.parse(localStorage.getItem(STORAGE_KEY))||[];
+      }catch(e){return [];}
+    }
+    function saveEvaluations(arr){
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(arr));
+    }
+
+    function renderList(){
+      const items=loadEvaluations();
+      tableBody.innerHTML="";
+      if(items.length===0){
+        tableBody.innerHTML='<tr><td colspan="5" style="color:#666">Aún no hay evaluaciones</td></tr>';
+      }else{
+        items.slice().reverse().forEach(ev=>{
+          const tr=document.createElement("tr");
+          tr.innerHTML=`<td>${ev.numPareja}</td><td>${ev.categoria}</td><td>${ev.juez}</td><td>${ev.total.toFixed(1)}</td><td>${ev.prom.toFixed(1)}</td>`;
+          tableBody.appendChild(tr);
+        });
+      }
+    }
+
+    form.addEventListener("submit", e=>{
+      e.preventDefault();
+      const juez=document.getElementById("judgeName").value.trim();
+      const numParejas=parseInt(numParejasSelect.value);
+      if(!juez||!numParejas)return alert("Completa todos los campos.");
+
+      const items=loadEvaluations();
+
+      for(let i=1;i<=numParejas;i++){
+        const num=document.getElementById("numPareja"+i).value.trim();
+        const cat=document.getElementById("categoria"+i).value;
+        const {total,prom,vals}=calcPuntaje(i);
+        const evalData={
+          id:Date.now()+i,
+          juez,
+          numPareja:num,
+          categoria:cat,
+          scores:vals,
+          total,
+          prom,
+          fecha:new Date().toISOString()
+        };
+        items.push(evalData);
+      }
+
+      saveEvaluations(items);
+      renderList();
+      alert("Evaluaciones guardadas localmente.");
+      form.reset();
+      container.innerHTML="";
+    });
+
+    document.getElementById("clearBtn").addEventListener("click",()=>{
+      if(confirm("¿Limpiar formulario?")){
+        form.reset();
+        container.innerHTML="";
+      }
+    });
+
+    
+    renderList();
+  </script>
+</body>
+</html>
